@@ -1,16 +1,36 @@
-# TVInput API v1 · Android TV 接入
+# TVInput · Android TV 独立输入与系统键盘
 
-适用 TVInput 1.0.0 至 1.1.0，Android 8.0（API 26）起。1.1.0 沿用相同的请求和结果，接入方无需修改。只传递普通单行文字。**自绘搜索页、无法更换默认键盘的设备，优先选择 Activity Result。** 如果应用已有标准编辑器且用户已选用 TVInput，直接使用 IME 即可。
+Android 8.0（API 26）起。TVInput 1.0.0 至 1.1.1 仅支持普通文字 v1。1.2.0 新增同签名应用专用的密码请求 v2，v1 调用方无需修改。独立输入用 Activity Result，不改变默认键盘；如果已有标准编辑器且用户已选用 TVInput，可以直接使用 IME。
 
 | 入口 | 依赖 TVInput 为当前键盘 | 谁收到文字 | 何时提交 |
 | --- | --- | --- | --- |
-| `dev.tvinput.action.INPUT` | 否，安装即可 | 发起请求的 Activity | 电视预览后按「确认发送」 |
+| `dev.tvinput.action.INPUT` v1 | 否，安装即可 | 发起请求的 Activity | 电视明文预览后按「确认发送」 |
+| `dev.tvinput.action.INPUT` v2 | 否，需同签名 | 发起请求的 Activity | 仅遥控器输入，预览只显示圆点，按「确认发送」才返回密码 |
 | 标准 `showSoftInput` | 是，否则显示其他键盘 | 当前系统编辑器 | 键盘逐键写入；手机发送一次写入 |
 | `dev.tvinput.action.SHOW_QR` | 是，且有活动的文本编辑连接 | 同上 | 只预选「手机输入」，电视按确定才开端口 |
 
 1.1.0 把混合键盘的「手机输入」移到左侧。`SHOW_QR` 预选后，按确定开始扫码，按 → 返回原按键。若产品有独立的「手机输入」按钮且不能依赖默认键盘，使用 `mode="qr"`。请勿模拟方向键或依赖坐标，键位不属于 API 契约。
 
-## 独立调用：一次请求，一次结果
+## v2：同签名应用的本地密码输入
+
+在调用方清单的 `<manifest>` 下声明 `<queries><package android:name="dev.tvinput" /></queries>`，以便 Android 11+ 查验安装包。只在用户主动选择密码输入后启动。调用方先核对 TVInput 的签名，TVInput 再用系统提供的 `callingPackage` 反向校验。仅在受控签名的应用间使用，调试签名只用于虚构数据。
+
+```kotlin
+if (packageManager.checkSignatures(packageName, "dev.tvinput") == PackageManager.SIGNATURE_MATCH) {
+    val request = Intent("dev.tvinput.action.INPUT").setPackage("dev.tvinput")
+        .putExtra("apiVersion", 2)
+        .putExtra("mode", "keyboard")
+        .putExtra("inputType", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        .putExtra("maxLength", 128)
+    passwordLauncher.launch(request)
+}
+```
+
+前三项必须显式传入，`inputType` 是整数 129。仅 `maxLength` 可选（1 至 1024，默认 1024）。界面使用固定标题和提示，忽略调用方的 `title`、`hint`；不要传入原密码。不同签名、扫码、混合模式、PIN、可见密码、额外标志位和类型错误均返回 `RESULT_CANCELED` + `error="invalid_request"`，不携带输入内容。旧版也会拒绝 v2。**不要降级为 v1、扫码或普通文本。**
+
+仅接受待处理密码请求对应的 `RESULT_OK`、`apiVersion=2`、`password: String`，结果没有 `text`。校验非空、长度及目标登录会话，不去掉空格。返回、切到后台或重建时取消并丢弃未确认的草稿。接收方获得的是密码原文，不能记录、显示、放入剪贴板或自动提交；[示例](../sample/src/main/java/example/tvsearch/SearchActivity.kt)只显示位数。启动异常时停止并提示，不自动重试。
+
+## v1：普通单行文字
 
 在前台 Activity 内，由用户主动触发。调用方无需网络权限、TVInput SDK、绑定服务或 `<queries>`。固定目标包 `dev.tvinput`，避免无关应用响应；不要使用 `NEW_TASK`、`startActivity()`、广播或设置页。不要硬编码实现类名。以下示例使用 AndroidX `ComponentActivity`，假设 `query` 是当前页面的 `EditText`。纯平台项目可直接参考[能独立编译的示例](../sample/src/main/java/example/tvsearch/SearchActivity.kt)。
 
@@ -106,7 +126,7 @@ getSystemService(InputMethodManager::class.java)
 
 ## 安全和兼容性
 
-- 仅用于可信家庭网络的搜索词、公开网址等。局域网 HTTP 没有加密或防篡改能力。禁止用于密码、验证码、带有凭证的链接等，调用方不能把敏感字段伪装为普通文本。
+- 扫码仅用于可信家庭网络的搜索词、公开网址等。局域网 HTTP 没有加密或防篡改能力。禁止用于密码、验证码、带有凭证的链接等，调用方不能把敏感字段伪装为普通文本。
 - Android 包名限定不等于签名认证。公开分发时从可信渠道安装；有身份要求时由合作方校验发行证书。不要固定本地测试证书。
 - TVInput 不提供任意文本注入广播、后台常驻 HTTP API 或模拟按键服务。扫码页内部协议随 APK 更新，不作为第三方兼容契约。旧版 0.1.0 仅支持标准 IME。v1 新增可选字段应保留默认行为；改变字段含义或必填项须另定版本。
 
