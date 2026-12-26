@@ -36,14 +36,21 @@ class TvInputService : InputMethodService() {
             else -> R.string.done
         }
         val type = info.inputType and InputType.TYPE_MASK_CLASS
-        val canPair = type == InputType.TYPE_CLASS_TEXT &&
-            (info.inputType and InputType.TYPE_MASK_VARIATION) !in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        val password = when (type) {
+            InputType.TYPE_CLASS_TEXT -> variation in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
+        val canPair = type == InputType.TYPE_CLASS_TEXT && !password
         keyboard = KeyboardPanel(panel, scope, action, allowPhone = canPair,
             symbols = type == InputType.TYPE_CLASS_NUMBER,
             insert = { text -> isInputViewShown && currentInputConnection?.commitText(text, 1) == true },
             erase = {
-                currentInputConnection?.apply {
+                // Secure editors may expose neither the selection nor surrounding text.
+                if (password) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                else currentInputConnection?.apply {
                     if (getSelectedText(0).isNullOrEmpty()) deleteSurroundingTextInCodePoints(1, 0)
                     else commitText("", 1)
                 }
