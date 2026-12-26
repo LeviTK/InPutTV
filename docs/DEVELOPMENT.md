@@ -1,4 +1,4 @@
-# TVInput 1.1.0 开发指南
+# TVInput 1.1.1 开发指南
 
 项目包含两个独立的 Android 应用。`:app` 是 `dev.tvinput`，`:sample` 是 `example.tvsearch`。示例没有对主模块的编译依赖或网络权限，通信仅使用 [API v1](API.md)。修改协议时同时更新示例、这份契约和[验收记录](TESTING.md)。
 

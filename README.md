@@ -1,6 +1,8 @@
-# TVInput 1.1.0 · Android TV 英文键盘与手机扫码输入
+# TVInput 1.1.1 · Android TV 英文键盘与手机扫码输入
 
 面向 Android 8.0 及以上电视和盒子。短词用遥控器打，中文、长搜索词和公开网址可用手机浏览器发送。无需手机 App、账号、云端中转、Root 或无障碍服务。
+
+1.1.1 修复了 MyGo 等不提供密码上下文的编辑器无法退格的问题。密码框仍不显示手机输入入口。
 
 **接入现有 TV 应用**请看 [API v1 和 Kotlin 示例](docs/API.md) · [独立调用方源码](sample/src/main/java/example/tvsearch/SearchActivity.kt) · [构建、架构与测试](docs/DEVELOPMENT.md) · [版本验收记录](docs/TESTING.md)。
 
