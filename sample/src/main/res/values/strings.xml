@@ -6,6 +6,11 @@
     <string name="keyboard">仅键盘</string>
     <string name="qr">仅扫码</string>
     <string name="ime">系统输入法</string>
+    <string name="password">测试密码输入</string>
+    <string name="password_help">仅用虚构密码。示例只显示收到的位数，不写入搜索框。</string>
+    <string name="password_received">已收到 %1$d 位测试密码，未保存。</string>
+    <string name="password_unavailable">请安装同签名且支持密码输入的 TVInput。</string>
+    <string name="password_canceled">已取消密码输入。</string>
     <string name="help">前三种方式直接调用 TVInput，无需更换默认键盘。</string>
     <string name="unavailable">TVInput 不可用，已请求系统键盘。</string>
     <string name="canceled">已取消，保留原来的搜索词。</string>

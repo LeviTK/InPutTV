@@ -103,6 +103,28 @@ async function run() {
     capture('canceled');
     console.log('PASS keyboard + cancel');
 
+    await keys(down, ok);
+    await keys(left, right, ok, ok, ok, ok, ok);
+    const masked = ui();
+    assert.ok(masked.includes('接收应用：example.tvsearch') && masked.includes('text="•••••"') &&
+        !masked.includes('wwwww') && !masked.includes('手机输入') && !masked.includes('扫码'), 'Local masked password');
+    await keys(down, down, down, right, right, right, ok);
+    assert.ok(ui().includes('text="••••"'), 'One password character erased');
+    shell('input', 'keyevent', '--longpress', String(ok));
+    await wait(500);
+    assert.ok(ui().includes('text="••"'), 'Held erase removes two characters');
+    await keys(right, ok);
+    const received = ui();
+    assert.ok(received.includes('已收到 2 位测试密码') && received.includes('text="qw"'), 'Separate password result');
+    capture('password-result');
+    await keys(ok);
+    assert.ok(ui().includes('text="0 / 128"'), 'No password draft restored');
+    await keys(ok, back);
+    const aborted = ui();
+    assert.ok(aborted.includes('已取消密码输入') && aborted.includes('text="qw"'), 'Cancel without a password result');
+    assert.equal(currentIme(), ime);
+    console.log('PASS password masking + erase + result + cancel');
+
     await openSample();
     await keys(right, ok);
     await keys(down, down, down, right, ok, up, up, up, ok);

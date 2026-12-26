@@ -12,6 +12,9 @@
     <string name="open_qr">开启扫码</string>
     <string name="rescan">重新扫码替换文字</string>
     <string name="input_title">输入文字</string>
+    <string name="password_title">输入密码</string>
+    <string name="password_hint">请用遥控器输入密码</string>
+    <string name="password_tip">请核对右上角的接收应用。确认后交给该应用，按返回取消。</string>
     <string name="recipient">接收应用：%1$s</string>
     <string name="count">%1$d / %2$d</string>
     <string name="confirm">确认发送</string>
