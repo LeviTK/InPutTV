@@ -86,3 +86,18 @@ node tools\smoke.cjs $tv
 ## 交付和升级
 
 正式构建位于各模块 `build/outputs/apk/release/*-release-unsigned.apk`，由发行方使用受控的专用密钥签名，运行 `apksigner verify --verbose` 并在签名包上复测。`*-local.apk` 仅供本地安装验证：Release 构建使用本机 Android 调试证书签名，不能作为公开发行证书。签名不同不能覆盖安装；测试设备卸载前先切回其他键盘，确认可丢弃原应用数据。发布升级须保持密钥及包名，递增 `versionCode`。API 版本与应用版本分开维护。
+
+### GitHub Actions 构建与发布
+
+[Android 工作流](../.github/workflows/android.yml) 在每次推送分支或手动运行时执行 `testDebugUnitTest lintDebug assembleRelease`。从 Actions 运行页面下载 **InPutTV** 产物（保留 14 天）。其中 `-test.apk` 每次使用临时证书，适合独立测试设备，不能覆盖上次的安装。`unsigned` 是签名前的中间产物，仅保留 1 天。CI 不执行模拟器或实机验收。
+
+首次正式发布前，在仓库 Settings → Secrets and variables → Actions 中配置两个 Repository secrets：
+
+- `ANDROID_KEYSTORE_BASE64`：专用 PKCS#12 签名库的单行 Base64，密钥别名 `inputtv`。
+- `ANDROID_KEYSTORE_PASSWORD`：签名库与密钥共用的密码。离线备份签名库和密码，不要提交到仓库。仅授予可信维护者仓库写权限。
+
+1. 递增 `app/build.gradle.kts` 的 `versionCode`，设置三段数字的 `versionName`。示例包单独维护版本。完成验收后合入 `main`。
+2. 在对应提交上创建并推送 `v` 加主包版本号的标签，例如主包为 `1.1.1` 时执行 `git tag v1.1.1`、`git push origin v1.1.1`。推送标签即授权发布。手动运行工作流即使选择标签也只构建测试包。
+3. 工作流检查提交属于 `main` 历史、标签与实际 APK 版本一致，签名并验证两个 APK。只有发布任务有写权限，它创建新的 GitHub Release，附上两个 APK、源码交付 ZIP 和 `SHA256SUMS.txt`。下载四个附件后可用 `sha256sum -c SHA256SUMS.txt` 校验。ZIP 内的校验文件只覆盖两个 APK。
+
+签名配置缺失或校验失败时不会发布。修复配置后可以重新运行失败的标签任务。已发布版本不会被覆盖；已有同名草稿时先检查附件和失败日志。v1.1.0 的两个 APK 使用本地调试证书，首次切换至专用证书无法直接覆盖安装。
