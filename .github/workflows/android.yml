@@ -1,0 +1,141 @@
+name: Android
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      release: ${{ steps.mode.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release tag and ancestry
+        id: mode
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+          echo 'release=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Test, lint and build both apps
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+      - name: Collect unsigned APKs and tracked source
+        run: |
+          mkdir unsigned
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned/TVInput.apk
+          cp sample/build/outputs/apk/release/sample-release-unsigned.apk unsigned/TVSearch.apk
+          git archive --format=zip -o unsigned/source.zip HEAD
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    needs: build
+    environment:
+      name: ${{ needs.build.outputs.release == 'true' && 'release' || 'ci' }}
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+      - name: Sign, verify and package
+        shell: bash
+        env:
+          RELEASE: ${{ needs.build.outputs.release }}
+          KEYSTORE_BASE64: ${{ needs.build.outputs.release == 'true' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KEYSTORE_PASSWORD: ${{ needs.build.outputs.release == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          version() {
+            "$tools/aapt2" dump badging "$1" | sed -n "s/^package: .*versionName='\([0-9.]*\)'.*/\1/p"
+          }
+          app=$(version unsigned/TVInput.apk)
+          sample=$(version unsigned/TVSearch.apk)
+          [[ "$app" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$sample" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          key="$RUNNER_TEMP/inputtv.p12"
+          trap 'rm -f "$key"' EXIT
+          suffix=''
+          if [[ "$RELEASE" == true ]]; then
+            [[ "$GITHUB_REF_NAME" == "v$app" ]] || { echo 'Tag does not match TVInput versionName'; exit 1; }
+            : "${KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}" "${KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+            unset KEYSTORE_BASE64
+          else
+            suffix=-test
+            export KEYSTORE_PASSWORD=temporary
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD \
+              -alias inputtv -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=InPutTV CI Test'
+          fi
+
+          mkdir dist
+          sign() {
+            "$tools/apksigner" sign --ks "$key" --ks-key-alias inputtv --ks-pass env:KEYSTORE_PASSWORD \
+              --v4-signing-enabled false --out "$2" "$1"
+            certs=$("$tools/apksigner" verify --print-certs "$2")
+            echo "$certs"
+            if [[ "$RELEASE" == true ]]; then
+              grep -Fxq 'Signer #1 certificate SHA-256 digest: 9136aedd57c1e70a63d3404c604844d502f750c905cb86172f9f970a0eb6bd1a' <<< "$certs"
+            fi
+          }
+          sign unsigned/TVInput.apk "dist/TVInput-$app$suffix.apk"
+          sign unsigned/TVSearch.apk "dist/TVSearch-$sample$suffix.apk"
+          mv unsigned/source.zip "dist/TVInput-$app$suffix.zip"
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+          zip -q TVInput-*.zip *.apk SHA256SUMS.txt
+          unzip -tq TVInput-*.zip
+          sha256sum *.zip >> SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: InPutTV
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [build, package]
+    if: needs.build.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: InPutTV
+      - name: Publish a new GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          [[ "$tag_sha" == "$GITHUB_SHA" ]] || { echo 'Tag moved during build'; exit 1; }
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "InPutTV $GITHUB_REF_NAME" --generate-notes \
+            --notes '安装 TVInput 主包即可。TVSearch 为可选示例，ZIP 包含源码、文档和两个安装包。从本地调试签名版首次切换时，先切换到其他键盘，确认可清除应用数据后卸载旧包。旧签名应用无法直调新版密码键盘。' \
+            *.apk *.zip SHA256SUMS.txt
