@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">TVInput</string>
+    <string name="intro">用遥控器输入英文，或用手机扫码发送文字。</string>
+    <string name="setup">在系统设置中启用 TVInput，再将它选为当前键盘。</string>
+    <string name="enabled">TVInput 已启用，请选择它作为当前键盘。</string>
+    <string name="ready">TVInput 已就绪，选择下方输入框试一试。</string>
+    <string name="settings">输入法设置</string>
+    <string name="choose">切换键盘</string>
+    <string name="manual">请在电视系统设置中打开语言与输入法。</string>
+    <string name="try_input">试试输入片名或网址</string>
+    <string name="phone">手机输入</string>
+    <string name="open_qr">开启扫码</string>
+    <string name="rescan">重新扫码替换文字</string>
+    <string name="input_title">输入文字</string>
+    <string name="recipient">接收应用：%1$s</string>
+    <string name="count">%1$d / %2$d</string>
+    <string name="confirm">确认发送</string>
+    <string name="input_tip">请勿输入密码或验证码。首行按 ↑ 查看长文，返回键取消。</string>
+    <string name="keyboard_tip">首行按 ↑ 查看长文，选中退格后长按确定可连续删除。请勿输入密码或验证码。</string>
+    <string name="phone_tip">按确定显示二维码，按 → 回到键盘。手机发送的文字会追加到末尾。</string>
+    <string name="full">已达到长度上限，请先退格。</string>
+    <string name="empty">请先输入文字。</string>
+    <string name="space">空格</string>
+    <string name="erase">退格</string>
+    <string name="done">完成</string>
+    <string name="search">搜索</string>
+    <string name="next">下一项</string>
+    <string name="scan">扫码输入</string>
+    <string name="preparing">正在生成二维码…</string>
+    <string name="scan_tip">手机连接同一局域网，扫码后在浏览器中输入。\n仅限可信网络，明文传输，请勿发送敏感信息。</string>
+    <string name="cancel_scan">按返回键取消扫码</string>
+    <string name="scan_time">剩余 %1$d:%2$02d　·　按返回键取消扫码</string>
+    <string name="network_error">无法开启手机输入，请检查电视的局域网连接。</string>
+    <string name="expired">二维码已过期，请重新选择手机输入。</string>
+    <string name="rejected">输入框无法接收文字，请重新打开输入框。</string>
+</resources>

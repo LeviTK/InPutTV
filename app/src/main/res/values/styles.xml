@@ -1,0 +1,15 @@
+<resources>
+    <color name="window_background">#10151F</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorAccent">#82EBD1</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="Key" parent="android:style/Widget.TextView">
+        <item name="android:background">@drawable/key</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/key_text</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

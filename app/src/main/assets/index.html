@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>TVInput · 手机输入</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #10151f; color: #f1f5ff; font: 1rem/1.55 system-ui, sans-serif }
+  main { max-width: 32rem; margin: auto; padding: clamp(1.5rem,7vh,4rem) 1.4rem }
+  header { display: flex; align-items: center; gap: .6rem; color: #82ebd1; font-size: 1.25rem; font-weight: 700 }
+  label { display: block; margin: 1.8rem 0 .75rem; font-size: 1.55rem; font-weight: 650 }
+  textarea, button { display: block; width: 100%; padding: 1rem; border-radius: .85rem; font: inherit; font-size: 1.1rem }
+  textarea { color: inherit; background: #1c2433; border: 1px solid #718198; resize: vertical }
+  textarea::placeholder { color: #aab8cb }
+  :focus-visible { outline: 2px solid #82ebd1; outline-offset: 3px }
+  button { margin-top: 1rem; background: #82ebd1; color: #10211e; font-weight: 700; border: 0 }
+  button:disabled { background: #a1b4bc }
+  p { font-size: .9rem; color: #b6c4d8 }
+  [role=status] { color: #82ebd1; font-size: 1rem }
+</style>
+<main>
+  <header>
+    <svg width="32" height="28" viewBox="0 0 32 28" aria-hidden="true">
+      <rect x="1" y="2" width="30" height="24" rx="5" fill="currentColor"/>
+      <path stroke="#10151f" stroke-width="3" d="M6 9h3m3 0h3m3 0h3m3 0h3M6 14h3m3 0h3m3 0h3m3 0h3M10 19h12"/>
+    </svg>TVInput
+  </header>
+  <form method="post" action="/input">
+    <label for="text">在电视上输入</label>
+    <textarea id="text" name="text" rows="4" data-limit="{{limit}}" required placeholder="输入片名、搜索词或粘贴网址"
+      autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="count tip feedback" aria-invalid="false"></textarea>
+    <p id="count">仅限一行 · <span>0</span> / {{limit}}</p>
+    <button type="submit">发送到电视</button>
+    <p id="tip">仅限可信局域网，内容未经加密。请勿输入密码或验证码。</p>
+  </form>
+  <p id="feedback" role="status"></p>
+  <noscript>请使用支持 JavaScript 的浏览器重新扫码。</noscript>
+</main>
+<script>
+  const form = document.querySelector('form');
+  const field = document.querySelector('textarea');
+  const button = document.querySelector('button');
+  const message = document.querySelector('[role=status]');
+  const token = location.hash.slice(1);
+  history.replaceState(null, '', '/');
+  if (!token) {
+    form.hidden = true;
+    message.textContent = '请扫描电视上的新二维码。';
+  }
+  const count = document.querySelector('#count span');
+  const limit = Number(field.dataset.limit);
+  field.addEventListener('input', () => {
+    count.textContent = field.value.length;
+    field.setAttribute('aria-invalid', 'false');
+    message.textContent = '';
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!token || button.disabled) return;
+    if (field.value.length > limit || !field.value.trim() || /[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/.test(field.value)) {
+      field.setAttribute('aria-invalid', 'true');
+      message.textContent = field.value.length > limit ? '内容超出长度限制，请缩短后再发送。' : '请输入一行文字，去掉换行或控制字符。';
+      field.focus();
+      return;
+    }
+    button.disabled = true;
+    field.readOnly = true;
+    message.textContent = '正在发送…';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST', headers: {Authorization: 'Bearer ' + token}, body: field.value,
+        signal: controller.signal, redirect: 'error'
+      });
+      if (response.status === 204) {
+        field.value = '';
+        form.hidden = true;
+        message.textContent = '已提交给电视输入法，请在电视上确认。';
+      } else if (response.status === 400) {
+        field.readOnly = false;
+        button.disabled = false;
+        field.setAttribute('aria-invalid', 'true');
+        message.textContent = '请检查文字长度和特殊字符后重试。';
+        field.focus();
+      } else {
+        message.textContent = '输入未被接受，请在电视上重新扫码。';
+      }
+    } catch {
+      message.textContent = '未收到回复。请先检查电视上的文字和网络，如有需要请重新扫码。';
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+</script>
+</html>

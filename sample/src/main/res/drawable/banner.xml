@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="160dp" android:height="90dp"><shape><solid android:color="#2862CA" /></shape></item>
+    <item android:drawable="@android:drawable/ic_menu_search" android:gravity="center" />
+</layer-list>

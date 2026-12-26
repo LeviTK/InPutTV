@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">TVInput 接入示例</string>
+    <string name="title">搜索影片</string>
+    <string name="hint">输入片名、演员或导演</string>
+    <string name="both">键盘与扫码</string>
+    <string name="keyboard">仅键盘</string>
+    <string name="qr">仅扫码</string>
+    <string name="ime">系统输入法</string>
+    <string name="help">前三种方式直接调用 TVInput，无需更换默认键盘。</string>
+    <string name="unavailable">TVInput 不可用，已请求系统键盘。</string>
+    <string name="canceled">已取消，保留原来的搜索词。</string>
+    <string name="invalid">调用参数无效，请检查接口版本和参数。</string>
+    <string name="received">已收到文字，尚未执行搜索。</string>
+    <string name="searched">收到搜索动作：%1$s</string>
+    <style name="Option" parent="android:style/Widget.Material.Button">
+        <item name="android:layout_width">156dp</item>
+        <item name="android:layout_height">54dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:background">@drawable/button</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+</resources>
